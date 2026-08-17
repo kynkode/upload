@@ -21,7 +21,7 @@
 
   <div class="max-w-2xl w-full">
     <div class="bg-slate-800/80 backdrop-blur-sm border border-slate-700/60 rounded-2xl p-8 shadow-xl relative overflow-hidden transition-all">
-      
+
       <!-- Progress Bar -->
       <div id="progressBar" class="absolute top-0 left-0 w-full h-1 bg-slate-700/50 overflow-hidden hidden">
         <div class="h-full w-full animate-shimmer"></div>
@@ -33,11 +33,11 @@
       </div>
 
       <div class="space-y-6">
-        
+
         <!-- Clinic Name -->
         <div>
           <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Target Clinic / Hospital Name</label>
-          <input type="text" id="clinicName" placeholder="e.g. General Hospital" class="w-full bg-slate-900/50 text-sm border border-slate-700/50 rounded-lg p-3 text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/80 focus:border-indigo-500/80">
+          <input type="text" id="clinicName" placeholder="e.g. PearlVets Clinic" class="w-full bg-slate-900/50 text-sm border border-slate-700/50 rounded-lg p-3 text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/80 focus:border-indigo-500/80">
         </div>
 
         <!-- File Upload -->
@@ -45,7 +45,7 @@
           <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Letterhead Document (PDF, DOC, DOCX)</label>
           <div class="border-2 border-dashed border-slate-600 rounded-xl p-8 text-center bg-slate-900/30 hover:bg-slate-900/50 transition-colors">
             <input type="file" id="documentUpload" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="hidden">
-            
+
             <button id="browseBtn" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white font-semibold rounded-lg text-sm transition-all mb-3 shadow-md">
               Browse Files
             </button>
@@ -97,7 +97,7 @@
 
     dom.uploadBtn.onclick = async () => {
       const clinicName = dom.clinic.value.trim();
-      
+
       if (!clinicName) return alert("Please enter a clinic name.");
       if (!selectedFile) return alert("Please select a file to upload.");
 
@@ -105,13 +105,14 @@
       dom.uploadBtn.disabled = true;
       dom.uploadBtn.classList.add('opacity-50', 'cursor-not-allowed');
       dom.status.innerText = "Converting document and uploading to cloud...";
+      dom.status.className = "text-xs text-indigo-400 font-mono"; // Reset to loading color
       dom.progress.classList.remove('hidden');
 
       try {
         // Read file as Base64 Data URL
         const reader = new FileReader();
         reader.readAsDataURL(selectedFile);
-        
+
         reader.onloadend = async () => {
           const base64String = reader.result;
 
@@ -127,14 +128,17 @@
             method: 'POST',
             body: JSON.stringify(payload)
           });
-          
+
           const json = await res.json();
 
           if (json.status === "success") {
             dom.status.innerText = `✅ Success! Link mapped for ${clinicName}.`;
-            dom.status.classList.replace('text-slate-400', 'text-emerald-400');
+            dom.status.classList.replace('text-indigo-400', 'text-emerald-400');
+            
+            // Full UI reset
             dom.fileDisplay.innerText = "No file selected";
             dom.clinic.value = "";
+            dom.fileInput.value = ""; // Crucial: clears the actual input so you can re-select the same file
             selectedFile = null;
           } else {
             throw new Error(json.error || "Unknown error occurred.");
@@ -143,7 +147,7 @@
 
       } catch (error) {
         dom.status.innerText = `❌ Error: ${error.message}`;
-        dom.status.classList.replace('text-slate-400', 'text-rose-400');
+        dom.status.classList.replace('text-indigo-400', 'text-rose-400');
         dom.uploadBtn.disabled = false;
         dom.uploadBtn.classList.remove('opacity-50', 'cursor-not-allowed');
       } finally {
