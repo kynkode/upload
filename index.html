@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Letterhead Admin Portal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @keyframes shimmer {
+      0% { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+    .animate-shimmer {
+      background: linear-gradient(90deg, rgba(99,102,241,0.2) 0%, rgba(168,85,247,0.8) 50%, rgba(16,185,129,0.2) 100%);
+      background-size: 200% 100%;
+      animation: shimmer 2s infinite linear;
+    }
+  </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen p-4 md:p-8 font-sans selection:bg-indigo-500/30 flex items-center justify-center">
+
+  <div class="max-w-2xl w-full">
+    <div class="bg-slate-800/80 backdrop-blur-sm border border-slate-700/60 rounded-2xl p-8 shadow-xl relative overflow-hidden transition-all">
+      
+      <!-- Progress Bar -->
+      <div id="progressBar" class="absolute top-0 left-0 w-full h-1 bg-slate-700/50 overflow-hidden hidden">
+        <div class="h-full w-full animate-shimmer"></div>
+      </div>
+
+      <div class="mb-8">
+        <h1 class="text-2xl font-bold text-indigo-400 drop-shadow-sm mb-2">Hospital Letterhead Portal</h1>
+        <p class="text-sm text-slate-400">Upload official PDF or Word Document (.doc, .docx) letterheads. These will be mapped to the hospital in the database.</p>
+      </div>
+
+      <div class="space-y-6">
+        
+        <!-- Clinic Name -->
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Target Clinic / Hospital Name</label>
+          <input type="text" id="clinicName" placeholder="e.g. General Hospital" class="w-full bg-slate-900/50 text-sm border border-slate-700/50 rounded-lg p-3 text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/80 focus:border-indigo-500/80">
+        </div>
+
+        <!-- File Upload -->
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Letterhead Document (PDF, DOC, DOCX)</label>
+          <div class="border-2 border-dashed border-slate-600 rounded-xl p-8 text-center bg-slate-900/30 hover:bg-slate-900/50 transition-colors">
+            <input type="file" id="documentUpload" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="hidden">
+            
+            <button id="browseBtn" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white font-semibold rounded-lg text-sm transition-all mb-3 shadow-md">
+              Browse Files
+            </button>
+            <p id="fileNameDisplay" class="text-xs font-mono text-slate-400">No file selected</p>
+          </div>
+        </div>
+
+        <!-- Status & Actions -->
+        <div class="flex items-center justify-between pt-4 border-t border-slate-700/50">
+          <p id="statusText" class="text-xs text-slate-400 font-mono">Awaiting upload...</p>
+          <button id="uploadBtn" disabled class="px-6 py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold rounded-xl transition-all duration-200 transform hover:-translate-y-0.5 active:translate-y-0 shadow-lg hover:shadow-indigo-500/25 opacity-50 cursor-not-allowed text-sm">
+            ☁️ Upload to Database
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // ⚠️ REPLACE THIS WITH YOUR WEB APP URL
+    // ==========================================
+    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwhmBTR8cQ9S7QlNN2dmPxgLEWEsFCooJtwCmy8lu45-Zrpwn3ysOUiB-1oab2zeJiQdA/exec";
+
+    const dom = {
+      clinic: document.getElementById('clinicName'),
+      fileInput: document.getElementById('documentUpload'),
+      browseBtn: document.getElementById('browseBtn'),
+      fileDisplay: document.getElementById('fileNameDisplay'),
+      uploadBtn: document.getElementById('uploadBtn'),
+      status: document.getElementById('statusText'),
+      progress: document.getElementById('progressBar')
+    };
+
+    let selectedFile = null;
+
+    // Delegate browse button click to hidden file input
+    dom.browseBtn.onclick = () => dom.fileInput.click();
+
+    dom.fileInput.addEventListener('change', (e) => {
+      if (e.target.files.length > 0) {
+        selectedFile = e.target.files[0];
+        dom.fileDisplay.innerText = `${selectedFile.name} (${(selectedFile.size / 1024 / 1024).toFixed(2)} MB)`;
+        dom.uploadBtn.disabled = false;
+        dom.uploadBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+      }
+    });
+
+    dom.uploadBtn.onclick = async () => {
+      const clinicName = dom.clinic.value.trim();
+      
+      if (!clinicName) return alert("Please enter a clinic name.");
+      if (!selectedFile) return alert("Please select a file to upload.");
+
+      // UI Loading State
+      dom.uploadBtn.disabled = true;
+      dom.uploadBtn.classList.add('opacity-50', 'cursor-not-allowed');
+      dom.status.innerText = "Converting document and uploading to cloud...";
+      dom.progress.classList.remove('hidden');
+
+      try {
+        // Read file as Base64 Data URL
+        const reader = new FileReader();
+        reader.readAsDataURL(selectedFile);
+        
+        reader.onloadend = async () => {
+          const base64String = reader.result;
+
+          const payload = {
+            action: "uploadLetterhead",
+            clinicName: clinicName,
+            fileName: selectedFile.name,
+            mimeType: selectedFile.type,
+            fileBase64: base64String
+          };
+
+          const res = await fetch(APPS_SCRIPT_URL, {
+            method: 'POST',
+            body: JSON.stringify(payload)
+          });
+          
+          const json = await res.json();
+
+          if (json.status === "success") {
+            dom.status.innerText = `✅ Success! Link mapped for ${clinicName}.`;
+            dom.status.classList.replace('text-slate-400', 'text-emerald-400');
+            dom.fileDisplay.innerText = "No file selected";
+            dom.clinic.value = "";
+            selectedFile = null;
+          } else {
+            throw new Error(json.error || "Unknown error occurred.");
+          }
+        };
+
+      } catch (error) {
+        dom.status.innerText = `❌ Error: ${error.message}`;
+        dom.status.classList.replace('text-slate-400', 'text-rose-400');
+        dom.uploadBtn.disabled = false;
+        dom.uploadBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+      } finally {
+        dom.progress.classList.add('hidden');
+      }
+    };
+  </script>
+</body>
+</html>
